@@ -116,6 +116,21 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; backg
 .wc-sub { font-size:13px; color:#666; line-height:1.6; margin-bottom:22px; }
 .wc-btn { width:100%; padding:13px; background:#1a1a1a; color:#fff; border:none; border-radius:24px; font-size:14px; font-weight:600; cursor:pointer; }
 .wc-btn:hover { background:#333; }
+.wc-mascot-img { display:block; margin:0 auto; animation:wc-bounce-in .6s cubic-bezier(.34,1.56,.64,1); }
+@keyframes wc-bounce-in { 0%{ transform:translateY(-26px) scale(.6); opacity:0; } 60%{ transform:translateY(5px) scale(1.06); opacity:1; } 100%{ transform:translateY(0) scale(1); } }
+
+#mascot-dock { position:fixed; right:14px; bottom:14px; width:58px; z-index:55; pointer-events:none; }
+#mascot-dock img { width:100%; height:auto; display:block; animation:mascot-bob 0.9s ease-in-out infinite; filter:drop-shadow(0 3px 4px rgba(0,0,0,0.18)); }
+#mascot-dock.cheer img { animation:mascot-cheer 0.6s ease-in-out 3; }
+@keyframes mascot-bob { 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-4px); } }
+@keyframes mascot-cheer { 0%,100%{ transform:translateY(0) scale(1); } 50%{ transform:translateY(-10px) scale(1.12); } }
+#mascot-bubble { position:absolute; right:0; bottom:calc(100% + 10px); background:#1a1a1a; color:#fff; font-size:12px; font-weight:600; padding:6px 12px; border-radius:14px; white-space:nowrap; opacity:0; transform:translateY(6px); transition:opacity .25s, transform .25s; }
+#mascot-bubble::after { content:''; position:absolute; right:16px; top:100%; border:6px solid transparent; border-top-color:#1a1a1a; }
+#mascot-bubble.show { opacity:1; transform:translateY(0); }
+.mascot-runner { position:fixed; bottom:14px; left:-70px; width:52px; z-index:54; pointer-events:none; animation:mascot-run 2.1s linear forwards; }
+.mascot-runner img { width:100%; height:auto; display:block; filter:drop-shadow(0 3px 4px rgba(0,0,0,0.18)); }
+@keyframes mascot-run { from{ left:-70px; } to{ left:calc(100% + 20px); } }
+@media (max-width:480px) { #mascot-dock { width:48px; right:10px; } }
 </style>
 </head>
 <body>
@@ -137,7 +152,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; backg
 </div>
 
 <div id="welcome-mask"><div class="wc-box">
-  <div class="wc-emoji">👋</div>
+  <div class="wc-emoji"><img class="wc-mascot-img" src="images/shoejun-walk2.png" alt="鞋君" width="64" height="64"></div>
   <div class="wc-title" id="wc-title"></div>
   <div class="wc-sub">幫你精選了本季的鞋款，準備好就開始挑選吧！</div>
   <button class="wc-btn" onclick="closeWelcome()">開始選鞋</button>
@@ -169,6 +184,11 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; backg
 </div>
 
 <div id="pick-bar"><div class="pb-inner"><div class="pb-left"><div class="pb-title" id="pb-title"></div><div id="pb-list"></div><div class="pb-msg" id="pb-msg"></div></div><button id="pb-submit" onclick="openConfirm()">送出選擇</button></div></div>
+
+<div id="mascot-dock" style="display:none;" aria-hidden="true">
+  <div id="mascot-bubble"></div>
+  <img id="mascot-img" src="images/shoejun-walk1.png" alt="">
+</div>
 
 <div id="confirm-mask"><div class="cf-box">
   <div class="cf-head"><div class="cf-title">請確認你的選擇</div><div class="cf-sub">送出前請再次確認款式、顏色與尺寸。可重複送出，以最後一次為準；公關品寄出後恕不提供換貨。</div></div>
@@ -1176,6 +1196,65 @@ let refreshers = [];
 
 const ADMIN_PW = '1234';
 
+/* ---- 鞋君 mascot ---- */
+const MASCOT_FRAMES = ['images/shoejun-walk1.png','images/shoejun-walk2.png','images/shoejun-walk3.png'];
+let mascotFrame = 0;
+setInterval(() => {
+  mascotFrame = (mascotFrame + 1) % MASCOT_FRAMES.length;
+  const img = document.getElementById('mascot-img');
+  if(img) img.src = MASCOT_FRAMES[mascotFrame];
+}, 260);
+
+function positionMascot() {
+  const dock = document.getElementById('mascot-dock');
+  if(!dock || dock.style.display === 'none') return;
+  const bar = document.getElementById('pick-bar');
+  const barVisible = bar && getComputedStyle(bar).display !== 'none';
+  const h = barVisible ? bar.getBoundingClientRect().height : 0;
+  dock.style.bottom = (h + 14) + 'px';
+}
+window.addEventListener('resize', positionMascot);
+
+function showMascot() {
+  const dock = document.getElementById('mascot-dock');
+  if(dock) { dock.style.display = 'block'; positionMascot(); }
+}
+function hideMascot() {
+  const dock = document.getElementById('mascot-dock');
+  if(dock) dock.style.display = 'none';
+}
+
+function showMascotBubble(text, ms) {
+  const b = document.getElementById('mascot-bubble');
+  if(!b) return;
+  b.textContent = text;
+  b.classList.add('show');
+  clearTimeout(showMascotBubble._t);
+  showMascotBubble._t = setTimeout(() => b.classList.remove('show'), ms || 2200);
+}
+
+function runMascotAcross() {
+  const dock = document.getElementById('mascot-dock');
+  if(!dock || dock.style.display === 'none') return;
+  const runner = document.createElement('div');
+  runner.className = 'mascot-runner';
+  runner.style.bottom = dock.style.bottom || '14px';
+  const img = document.createElement('img');
+  img.src = MASCOT_FRAMES[0];
+  runner.appendChild(img);
+  document.body.appendChild(runner);
+  let f = 0;
+  const spin = setInterval(() => { f = (f + 1) % MASCOT_FRAMES.length; img.src = MASCOT_FRAMES[f]; }, 120);
+  runner.addEventListener('animationend', () => { clearInterval(spin); runner.remove(); });
+}
+
+function cheerMascot() {
+  const dock = document.getElementById('mascot-dock');
+  if(!dock || dock.style.display === 'none') return;
+  dock.classList.add('cheer');
+  setTimeout(() => dock.classList.remove('cheer'), 1900);
+}
+
 function doLogin() {
   const pw = document.getElementById('password-input').value.trim();
   const err = document.getElementById('login-error');
@@ -1186,6 +1265,7 @@ function doLogin() {
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('main-screen').style.display = 'block';
     renderAdminAll();
+    showMascot();
   } else if(USERS[pw]) {
     currentUser = USERS[pw];
     currentPw = pw;
@@ -1194,6 +1274,7 @@ function doLogin() {
     document.getElementById('main-screen').style.display = 'block';
     renderMain();
     openWelcome();
+    showMascot();
   } else {
     err.textContent = '密碼錯誤，請再試一次';
   }
@@ -1239,6 +1320,7 @@ function doLogout() {
   document.getElementById('shoe-groups').innerHTML = '';
   picks.clear(); refreshers = [];
   document.getElementById('pick-bar').style.display = 'none';
+  hideMascot();
 }
 
 function setChromeVisible(visible) {
@@ -1535,6 +1617,7 @@ function makeCard(g, grouped) {
         for(const [k, v] of picks) { if(v.g._gi === g._gi) { picks.delete(k); break; } }
       }
       picks.set(g.name, { g, idx: activeIdx, size: sizeSel.value });
+      runMascotAcross();
     }
     updateBar();
   };
@@ -1591,6 +1674,9 @@ function updateBar() {
   document.getElementById('pb-title').textContent = '已選 ' + picks.size + ' / ' + required + ' 雙';
   const ready = picks.size === required && [...picks.values()].every(p => p.size);
   document.getElementById('pb-submit').disabled = !ready;
+  if(ready && !updateBar._wasReady) { cheerMascot(); showMascotBubble('太棒了！鞋君說可以送出囉 🎉', 2600); }
+  updateBar._wasReady = ready;
+  positionMascot();
 }
 
 function openConfirm() {
@@ -1634,6 +1720,8 @@ async function doSubmit() {
     await fetch(SUBMIT_URL, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) });
     msg.className = 'pb-msg ok';
     msg.textContent = '✓ 已送出！如需修改可直接調整後再送一次，以最後一次為準。';
+    runMascotAcross();
+    showMascotBubble('送出成功！鞋君幫你收好了 🐾', 2600);
   } catch(e) {
     msg.className = 'pb-msg err'; msg.textContent = '送出失敗，請檢查網路後再試一次。';
   }

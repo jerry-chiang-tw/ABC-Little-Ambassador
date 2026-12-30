@@ -167,7 +167,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; backg
     </div>
     <p id="user-sub"></p>
     <p class="header-intro">謝謝你的支持與分享 🩷 這次是 <strong>2026 Q4（12月～2月）</strong>幫你精選的鞋款，一起來挑選你喜歡的三雙吧！</p>
-    <div class="deadline">⏰ 截止日期：1/18 09:00 前</div>
+    <div class="deadline">✅ 選好 3 雙、按下送出後，跟我們說一聲，就會安排寄出</div>
   </div>
   <div class="notice">
     以下是幫你精選的鞋款，請任選 <strong>3 雙</strong>，同一鞋款只能選一個顏色。<br><br>
@@ -1193,6 +1193,7 @@ let currentUser = null;
 let currentPw = '';
 const picks = new Map();
 let refreshers = [];
+let restoringPicks = false;
 
 const ADMIN_PW = '1234';
 
@@ -1253,6 +1254,46 @@ function cheerMascot() {
   if(!dock || dock.style.display === 'none') return;
   dock.classList.add('cheer');
   setTimeout(() => dock.classList.remove('cheer'), 1900);
+}
+
+/* ---- remember picks in this browser ---- */
+function picksStorageKey() { return 'abc_amb_picks_' + currentPw; }
+
+function saveLocalPicks() {
+  if(!currentUser || restoringPicks) return;
+  try {
+    const arr = [...picks.values()].map(p => {
+      const v = p.g.variants[p.idx];
+      return { name: p.g.name, color: v.color, size: p.size };
+    });
+    localStorage.setItem(picksStorageKey(), JSON.stringify(arr));
+  } catch(e) {}
+}
+
+function restoreLocalPicks() {
+  if(!currentUser) return;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(picksStorageKey()) || '[]'); } catch(e) { saved = []; }
+  if(!saved.length) return;
+  restoringPicks = true;
+  const cards = [...document.querySelectorAll('#shoe-groups .card')];
+  saved.forEach(sp => {
+    const card = cards.find(c => c.dataset.itemName === sp.name);
+    if(!card) return;
+    const dots = [...card.querySelectorAll('.cs-dot')];
+    const dotIdx = dots.findIndex(d => d.getAttribute('data-label') === sp.color);
+    if(dotIdx === -1) return;
+    dots[dotIdx].click();
+    const sizeSel = card.querySelector('.size-select');
+    const hasSize = [...sizeSel.options].some(o => o.value === sp.size);
+    if(!hasSize) return;
+    sizeSel.value = sp.size;
+    sizeSel.dispatchEvent(new Event('change'));
+    const pickBtn = card.querySelector('.pick-btn');
+    if(pickBtn && !pickBtn.disabled && !card.classList.contains('picked')) pickBtn.click();
+  });
+  restoringPicks = false;
+  updateBar();
 }
 
 function doLogin() {
@@ -1350,6 +1391,7 @@ function renderMain() {
     container.appendChild(grid);
   });
   document.getElementById('pick-bar').style.display = 'block';
+  restoreLocalPicks();
   updateBar();
 }
 
@@ -1480,6 +1522,7 @@ function makeCard(g, grouped) {
   const hasMulti = g.variants.length > 1;
   const card = document.createElement('div');
   card.className = 'card';
+  card.dataset.itemName = g.name;
   let activeIdx = 0;
   let ready = false;
 
@@ -1617,7 +1660,7 @@ function makeCard(g, grouped) {
         for(const [k, v] of picks) { if(v.g._gi === g._gi) { picks.delete(k); break; } }
       }
       picks.set(g.name, { g, idx: activeIdx, size: sizeSel.value });
-      runMascotAcross();
+      if(!restoringPicks) runMascotAcross();
     }
     updateBar();
   };
@@ -1674,9 +1717,10 @@ function updateBar() {
   document.getElementById('pb-title').textContent = '已選 ' + picks.size + ' / ' + required + ' 雙';
   const ready = picks.size === required && [...picks.values()].every(p => p.size);
   document.getElementById('pb-submit').disabled = !ready;
-  if(ready && !updateBar._wasReady) { cheerMascot(); showMascotBubble('太棒了！鞋君說可以送出囉 🎉', 2600); }
+  if(ready && !updateBar._wasReady && !restoringPicks) { cheerMascot(); showMascotBubble('太棒了！鞋君說可以送出囉 🎉', 2600); }
   updateBar._wasReady = ready;
   positionMascot();
+  saveLocalPicks();
 }
 
 function openConfirm() {
